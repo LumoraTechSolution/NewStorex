@@ -28,7 +28,8 @@
 // somewhere a person can point at a USB stick or a network drive — `LUMORA_BACKUP_DIR` — and
 // default to a folder beside the data when nothing is set. That default is honest rather than
 // safe: it survives an uninstall and a corrupted database, and it does not survive the disk
-// dying. The wizard says so, and M5-06's cloud copy is the answer to the disk.
+// dying. The wizard says so, and M5-06's cloud copy is the answer to the disk — in the hybrid
+// build. The production build has no cloud, and its answer is M7-09's copy to a second drive.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,6 +39,7 @@ const http = require('node:http');
 const https = require('node:https');
 
 const { paths, trace, cloudCredential } = require('./runtimeConfig.cjs');
+const { isLocal } = require('./edition.cjs');
 
 /** Keep a month. Long enough to notice a corruption that happened while nobody was looking. */
 const KEEP_DAYS = 30;
@@ -395,11 +397,16 @@ function putArchive({ url, token }, file, name, terminal, sha256, bytes) {
 /**
  * Uploads the archive just taken, if it is time and the till is credentialled.
  *
- * @returns {Promise<'sent' | 'held' | 'not-yet' | 'no-credential' | 'unknown-terminal' | 'failed'>}
+ * @returns {Promise<'sent' | 'held' | 'not-yet' | 'no-credential' | 'unknown-terminal' | 'failed' | 'local-edition'>}
  *   named rather than boolean because every one of these is a different thing to read in a log at
  *   the point somebody is trying to find out why there is no copy in the cloud.
  */
 async function uploadToCloud(config, file, name, now = Date.now()) {
+  // The production build keeps its copies on this PC and the shop's second drive, never online.
+  if (isLocal()) {
+    return 'local-edition';
+  }
+
   const credential = cloudCredential(config);
   if (!credential.token || !credential.url) {
     // Legitimate: a shop can trade for days before somebody connects it. The outbox behaves the
@@ -467,6 +474,9 @@ function startSchedule(resourcesPath, config) {
     }
     trace(`backup: verified ${result.file} (${checked.tables} tables)`);
     prune();
+    // The second drive (M7-09). Before the cloud upload and independent of it: in the production
+    // build it is the only copy that survives this disk, and it costs no one's mobile data.
+    await copyToMirror(result.file, { dir: mirrorDir() });
     // After pruning, not before: the local copy is the one a shop can restore from this
     // afternoon, and it must not wait on somebody's mobile connection to be tidied.
     await uploadToCloud(config, result.file, path.basename(result.file));
@@ -484,9 +494,220 @@ function startSchedule(resourcesPath, config) {
   };
 }
 
+// ---------------------------------------------------------------------------- M7-09
+//
+// ## The copy on a second drive
+//
+// Production StoreX never talks to the internet (ROADMAP §E, 2026-11-19), so M5-06's cloud copy
+// is gone from it — and with it the only copy that survived the till's disk dying. This replaces
+// it with the thing a shop can actually do: a USB stick or a second drive, chosen once in the
+// back office, that every verified backup is copied to.
+//
+// ## Never in the way
+//
+// A stick that is not plugged in today is the normal case, not an error. The copy is skipped,
+// the reason is remembered, and the next backup tries again. Nothing here throws, and nothing here
+// can delay a sale or the local backup it follows.
+//
+// ## Honest about staleness
+//
+// The status strip warns when the newest copy on the drive is more than two days old, or when no
+// drive has been chosen. A backup drive that quietly stopped receiving copies in March is
+// discovered in the morning the till does not boot, which is the exact morning it was for.
+
+/** Newest copies kept on the drive. A USB stick is small; two weeks of twice-daily dumps fit. */
+const MIRROR_KEEP = 14;
+
+/** Older than this and the strip says so. Two days covers a shop that closes on Sunday. */
+const MIRROR_STALE_MS = 48 * 60 * 60 * 1000;
+
+/** A drive chosen this recently with no copy yet is "waiting", not "stale": the first backup of
+ *  the day may simply not have run. */
+const MIRROR_GRACE_MS = 13 * 60 * 60 * 1000;
+
+function mirrorStateFile() {
+  return path.join(paths.config, 'backup-mirror.json');
+}
+
+function readMirrorState() {
+  try {
+    return JSON.parse(fs.readFileSync(mirrorStateFile(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeMirrorState(state) {
+  try {
+    fs.mkdirSync(paths.config, { recursive: true });
+    fs.writeFileSync(mirrorStateFile(), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  } catch (e) {
+    trace(`backup: could not record the drive copy state: ${e.message}`);
+  }
+}
+
+/** The folder the owner chose, read fresh from runtime.json so a change applies without a restart. */
+function mirrorDir() {
+  try {
+    return JSON.parse(fs.readFileSync(paths.configFile, 'utf8')).backupMirrorDir || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stores the owner's choice, and when it was made — see MIRROR_GRACE_MS. */
+function saveMirrorDir(dir, now = Date.now()) {
+  const config = JSON.parse(fs.readFileSync(paths.configFile, 'utf8'));
+  config.backupMirrorDir = dir;
+  fs.writeFileSync(paths.configFile, `${JSON.stringify(config, null, 2)}\n`, {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
+  writeMirrorState({ ...readMirrorState(), chosenAtMs: now, lastError: null });
+}
+
+/** The newest verified-looking archive in the local folder, or null. */
+function newestLocalArchive() {
+  try {
+    const names = fs
+      .readdirSync(backupDir())
+      .filter((entry) => entry.startsWith('storex-') && entry.endsWith('.dump'))
+      .sort();
+    const newest = names[names.length - 1];
+    return newest ? path.join(backupDir(), newest) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copies one archive to the backup drive.
+ *
+ * `.part` then rename, like the local backup, and the size is compared before the rename: a stick
+ * pulled mid-copy must leave nothing in the folder that looks like a good archive.
+ *
+ * @returns {Promise<'copied' | 'no-mirror' | 'missing' | 'failed'>}
+ */
+async function copyToMirror(file, { dir, now = Date.now() }) {
+  if (!dir) return 'no-mirror';
+  const state = readMirrorState();
+
+  if (!fs.existsSync(dir)) {
+    const message = `The backup drive folder ${dir} cannot be found. Is the USB drive plugged in?`;
+    trace(`backup: ${message}`);
+    writeMirrorState({ ...state, lastAttemptAtMs: now, lastError: message });
+    return 'missing';
+  }
+
+  const name = path.basename(file);
+  const target = path.join(dir, name);
+  const partial = `${target}.part`;
+  try {
+    await fs.promises.copyFile(file, partial);
+    const want = fs.statSync(file).size;
+    const got = fs.statSync(partial).size;
+    if (want !== got) {
+      throw new Error(`copied ${got} of ${want} bytes`);
+    }
+    fs.renameSync(partial, target);
+  } catch (e) {
+    try {
+      fs.rmSync(partial, { force: true });
+    } catch {
+      /* the drive may already be gone */
+    }
+    const message = `Could not copy the backup to ${dir}: ${e.message}`;
+    trace(`backup: ${message}`);
+    writeMirrorState({ ...state, lastAttemptAtMs: now, lastError: message });
+    return 'failed';
+  }
+
+  pruneMirror(dir);
+  writeMirrorState({
+    ...state,
+    lastAttemptAtMs: now,
+    lastCopiedAtMs: now,
+    lastCopiedName: name,
+    lastError: null,
+  });
+  trace(`backup: copied ${name} to ${dir}`);
+  return 'copied';
+}
+
+/** Keeps the newest {@link MIRROR_KEEP}. By count here, unlike the local folder: a stick fills. */
+function pruneMirror(dir) {
+  try {
+    const names = fs
+      .readdirSync(dir)
+      .filter((entry) => entry.startsWith('storex-') && entry.endsWith('.dump'))
+      .sort();
+    for (const name of names.slice(0, Math.max(0, names.length - MIRROR_KEEP))) {
+      try {
+        fs.rmSync(path.join(dir, name));
+      } catch {
+        /* one we could not delete is one more kept */
+      }
+    }
+  } catch (e) {
+    trace(`backup: could not prune ${dir}: ${e.message}`);
+  }
+}
+
+/**
+ * What the status strip and the back office show.
+ *
+ * @returns {{
+ *   state: 'not-set' | 'ok' | 'waiting' | 'stale',
+ *   dir: string | null,
+ *   lastCopiedAt: string | null,
+ *   lastError: string | null,
+ *   sameDriveAsData: boolean,
+ *   localDir: string,
+ * }}
+ */
+function mirrorStatus(now = Date.now(), dir = mirrorDir()) {
+  const state = readMirrorState();
+  const lastCopiedAt = state.lastCopiedAtMs ? new Date(state.lastCopiedAtMs).toISOString() : null;
+  let verdict;
+  if (!dir) {
+    verdict = 'not-set';
+  } else if (state.lastCopiedAtMs && now - state.lastCopiedAtMs < MIRROR_STALE_MS) {
+    verdict = 'ok';
+  } else if (
+    !state.lastCopiedAtMs &&
+    state.chosenAtMs &&
+    now - state.chosenAtMs < MIRROR_GRACE_MS
+  ) {
+    verdict = 'waiting';
+  } else {
+    verdict = 'stale';
+  }
+  return {
+    state: verdict,
+    dir,
+    lastCopiedAt,
+    lastError: state.lastError ?? null,
+    // A folder on C: beside the data survives a corrupted database and not a dead disk. Said on
+    // screen rather than refused: a second internal drive mounted as a folder is a real setup.
+    sameDriveAsData:
+      !!dir &&
+      path.parse(path.resolve(dir)).root.toLowerCase() ===
+        path.parse(paths.root).root.toLowerCase(),
+    localDir: backupDir(),
+  };
+}
+
 module.exports = {
   startSchedule,
   uploadToCloud,
+  copyToMirror,
+  mirrorStatus,
+  mirrorDir,
+  saveMirrorDir,
+  newestLocalArchive,
+  mirrorStateFile,
+  MIRROR_KEEP,
+  MIRROR_STALE_MS,
   cloudStateFile,
   CLOUD_MIN_INTERVAL_MS,
   runBackup,

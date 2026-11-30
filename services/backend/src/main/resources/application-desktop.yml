@@ -20,6 +20,10 @@ spring:
     locations: classpath:db/migration/common,classpath:db/migration/desktop
 
 lumora:
+  # local (production, never touches the network) or hybrid (test phase, drains to the cloud).
+  # Fixed when the installer is built and passed in by Electron. Anything but "hybrid" is local:
+  # see Edition for why this fails closed.
+  edition: ${LUMORA_EDITION:local}
   sync:
     enabled: true
     cloud-url: ${LUMORA_CLOUD_URL:http://127.0.0.1:8082}

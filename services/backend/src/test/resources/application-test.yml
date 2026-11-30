@@ -22,6 +22,9 @@ spring:
     clean-disabled: false
 
 lumora:
+  # The sync suites exercise the cloud half, which exists only in the hybrid edition.
+  # LocalEditionTest overrides this back to the production value and proves that half is absent.
+  edition: hybrid
   sync:
     # Tests drive the drain by hand. A background timer firing mid-assertion would make
     # every offline test flaky in a way that looks like a real bug.

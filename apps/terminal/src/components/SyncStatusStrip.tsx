@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 
 type SyncStatus = {
+  /** `local` (production — never syncs) or `hybrid` (test phase). Older backends omit it. */
+  edition?: 'local' | 'hybrid';
   online: boolean;
   pending: number;
   oldestPendingAt: string | null;
@@ -69,11 +71,21 @@ export function SyncStatusStrip({ pollMs = 5000 }: { pollMs?: number }) {
     return <Strip tone="idle" icon="·" label="CHECKING…" />;
   }
 
+  // The production build (ROADMAP §E, 2026-11-19). There is no cloud, so "offline" and "N waiting
+  // to sync" would both be false alarms — the outbox is still written, and nothing ever drains it.
+  // What a shopkeeper needs to know is that the sale is safe, which it is the moment it is saved.
+  if (status.edition === 'local') {
+    return <Strip tone="ok" icon="●" label="LOCAL" detail="Every sale is saved on this computer" />;
+  }
+
+  const test = status.edition === 'hybrid';
+
   if (status.pending > 0 && !status.online) {
     return (
       <Strip
         tone="pending"
         icon="●"
+        test={test}
         label="OFFLINE — sales saving locally"
         detail={`${status.pending} waiting${status.oldestPendingAt ? ` · oldest ${sinceLabel(status.oldestPendingAt)}` : ''}`}
       />
@@ -81,14 +93,28 @@ export function SyncStatusStrip({ pollMs = 5000 }: { pollMs?: number }) {
   }
 
   if (status.pending > 0) {
-    return <Strip tone="pending" icon="↑" label={`${status.pending} syncing`} />;
+    return <Strip test={test} tone="pending" icon="↑" label={`${status.pending} syncing`} />;
   }
 
   if (!status.online) {
-    return <Strip tone="pending" icon="●" label="OFFLINE" detail="Nothing waiting to sync" />;
+    return (
+      <Strip test={test} tone="pending" icon="●" label="OFFLINE" detail="Nothing waiting to sync" />
+    );
   }
 
-  return <Strip tone="ok" icon="●" label="ONLINE" detail="All sales synced" />;
+  return <Strip test={test} tone="ok" icon="●" label="ONLINE" detail="All sales synced" />;
+}
+
+/**
+ * The hybrid build is the test phase, and must never be mistaken for a shop's real till. Every
+ * strip it shows carries this mark.
+ */
+function TestMark() {
+  return (
+    <span className="border-pending text-pending rounded border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider">
+      Test build
+    </span>
+  );
 }
 
 function Strip({
@@ -96,7 +122,9 @@ function Strip({
   icon,
   label,
   detail,
+  test = false,
 }: {
+  test?: boolean;
   tone: 'ok' | 'pending' | 'danger' | 'idle';
   icon: string;
   label: string;
@@ -120,6 +148,7 @@ function Strip({
       </span>
       <span className={`font-semibold uppercase tracking-wider ${colour}`}>{label}</span>
       {detail && <span className="text-ink-3">{detail}</span>}
+      {test && <TestMark />}
     </div>
   );
 }

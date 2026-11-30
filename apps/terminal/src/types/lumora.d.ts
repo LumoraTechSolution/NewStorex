@@ -10,6 +10,19 @@ declare global {
     version?: string;
   }
 
+  /** The second-drive backup copy (M7-09), as `electron/services/backup.cjs` reports it. */
+  interface BackupMirrorStatus {
+    edition: 'local' | 'hybrid';
+    /** `waiting`: a drive was just chosen and the first copy has not happened yet. */
+    state: 'not-set' | 'ok' | 'waiting' | 'stale';
+    dir: string | null;
+    lastCopiedAt: string | null;
+    lastError: string | null;
+    /** True when the chosen folder is on the same drive as the till's data. */
+    sameDriveAsData: boolean;
+    localDir: string;
+  }
+
   interface Window {
     lumora?: {
       shell: {
@@ -25,6 +38,11 @@ declare global {
         state(): Promise<UpdateState | null>;
         /** Returns an unsubscribe function. */
         onChange(listener: (event: UpdateState) => void): () => void;
+      };
+      backup?: {
+        status(): Promise<BackupMirrorStatus>;
+        chooseMirror(): Promise<BackupMirrorStatus>;
+        copyNow(): Promise<BackupMirrorStatus>;
       };
       setup: {
         /** Write-only, and there is deliberately no matching read — see `preload.cjs`. */

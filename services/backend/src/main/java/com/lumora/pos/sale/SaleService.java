@@ -1,6 +1,7 @@
 package com.lumora.pos.sale;
 
 import com.lumora.pos.invoice.InvoiceNumberAllocator;
+import com.lumora.pos.licence.LicenceService;
 import com.lumora.pos.outbox.OutboxWriter;
 import com.lumora.pos.shift.ShiftService;
 import com.lumora.pos.customer.CustomerService;
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,8 @@ public class SaleService {
     private final LocalShop shop;
     private final ShiftService shifts;
     private final CustomerService customers;
+    // A provider because this service is not profile-bound and the licence is desktop-only.
+    private final ObjectProvider<LicenceService> licences;
 
     public SaleService(
             JdbcTemplate jdbc,
@@ -45,13 +49,15 @@ public class SaleService {
             InvoiceNumberAllocator invoiceNumbers,
             LocalShop shop,
             ShiftService shifts,
-            CustomerService customers) {
+            CustomerService customers,
+            ObjectProvider<LicenceService> licences) {
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.invoiceNumbers = invoiceNumbers;
         this.shop = shop;
         this.shifts = shifts;
         this.customers = customers;
+        this.licences = licences;
     }
 
     @Transactional
@@ -61,6 +67,14 @@ public class SaleService {
             // A retry. The terminal resent because it never saw the response, not because it
             // wants a second sale. Returning the original is what makes the till's retry safe.
             return existing;
+        }
+
+        // M7-08. After the retry check on purpose: a sale already made before the licence ran out
+        // must still come back on a resend, or the till would show a sale it cannot confirm. Only
+        // *new* sales stop, and only past the grace period — see LicenceService.
+        LicenceService licence = licences.getIfAvailable();
+        if (licence != null) {
+            licence.requireCanSell();
         }
 
         assertTotalsAreSelfConsistent(request);

@@ -24,6 +24,12 @@ read on Monday that it was coming.
 
 ## Why it is currently off
 
+> **Production builds have no update channel at all (M7, 2026-11-19).** `pnpm dist` builds the
+> local edition, which never contacts the internet: its electron-builder config has no `publish`
+> block and `updater.cjs` returns before reading any of the conditions below. Everything in this
+> document applies to the **hybrid test build** (`pnpm dist:hybrid`) only. A production shop gets a
+> new version the way it got the first one — somebody runs the new installer over the old one.
+
 `updater.cjs` refuses to run unless **all** of these hold:
 
 | Condition                | Why                                                                     |
@@ -96,6 +102,29 @@ LUMORA_UPDATE_URL=https://<your feed host>/win
 Set at build time — electron-builder interpolates it into the packaged `app-update.yml` — and on the
 till, where the runtime reads it. Two places on purpose: a build can be pointed at a staging feed
 without rebuilding, and a till can be moved between channels without reinstalling.
+
+---
+
+## A build that fails on macOS symlinks
+
+`pnpm dist` can die inside electron-builder with
+`Cannot create symbolic link ... darwin/10.12/lib/libssl.dylib`, repeated four times. Nothing is
+wrong with the code, and nothing is being built for macOS.
+
+electron-builder unpacks its `winCodeSign` toolset before building an NSIS target, whether or not
+anything gets signed. The archive carries the macOS `libcrypto`/`libssl` symlinks, and creating a
+symlink on Windows needs a privilege a normal account does not hold. The only tools the build uses
+are under `windows-10/`, so unpacking everything but `darwin/` is enough:
+
+```powershell
+$cache = "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign"
+& "node_modules\7zip-bin\win\x64\7za.exe" x "$cache\<the numeric>.7z" "-o$cache\winCodeSign-2.6.0" -x!darwin -y
+Get-ChildItem $cache | Where-Object { $_.Name -match '^\d+(\.7z)?$' } | Remove-Item -Recurse -Force
+```
+
+The unpacked cache persists, so this is once per machine. `pnpm dist` prints these instructions
+itself when it sees that state. Turning on Windows **Developer Mode** fixes the underlying
+privilege for every tool — the same privilege is why `.npmrc` sets `node-linker=hoisted`.
 
 ---
 

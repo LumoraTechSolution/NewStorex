@@ -17,6 +17,7 @@ import { ShiftOverlay, type ClosedShift } from '@/components/ShiftOverlay';
 import { TaxInvoiceOverlay, type IssuedTaxInvoice } from '@/components/TaxInvoiceOverlay';
 import { SyncStatusStrip } from '@/components/SyncStatusStrip';
 import { LicenceNotice } from '@/components/LicenceNotice';
+import { BackupNotice } from '@/components/BackupNotice';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { TenderOverlay, type TenderOutcome } from '@/components/TenderOverlay';
 import { TillIdentity } from '@/components/TillIdentity';
@@ -159,7 +160,7 @@ export default function Page() {
   }
 
   if (state.status === 'needs-setup') {
-    return <SetupWizard onComplete={reload} />;
+    return <SetupWizard edition={state.edition} onComplete={reload} />;
   }
 
   if (state.status === 'error') {
@@ -652,6 +653,7 @@ function Till({ shop }: { shop: ShopIdentity }) {
       <SyncStatusStrip />
       {/* Below the sync strip, because a lapse is the explanation for what that strip is showing. */}
       <LicenceNotice />
+      <BackupNotice />
       <UpdateNotice />
 
       <header className="border-hair flex shrink-0 items-center gap-4 border-b px-4 py-3">

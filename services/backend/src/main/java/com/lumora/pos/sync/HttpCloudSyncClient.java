@@ -1,6 +1,8 @@
 package com.lumora.pos.sync;
 
+import com.lumora.pos.edition.Edition;
 import java.time.Duration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -13,9 +15,13 @@ import org.springframework.web.client.RestClient;
  * <p>Timeouts are short and explicit. A hung connection here would keep a worker thread parked, and
  * while that never blocks a sale — nothing in the shop waits on this — it does stall the queue
  * behind it, so a till that looks online stays silently unsynced.
+ *
+ * <p><b>Hybrid edition only</b> ({@link Edition}): the production build has no HTTP client to the
+ * cloud at all, rather than one that is merely never called.
  */
 @Component
 @Profile("desktop")
+@ConditionalOnProperty(name = Edition.PROPERTY, havingValue = Edition.HYBRID)
 public class HttpCloudSyncClient implements CloudSyncClient {
 
     private final RestClient restClient;

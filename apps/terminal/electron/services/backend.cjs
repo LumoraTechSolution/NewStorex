@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { paths, rememberPid, cloudCredential } = require('./runtimeConfig.cjs');
+const { edition } = require('./edition.cjs');
 
 function javaBinary(resourcesPath) {
   return path.join(resourcesPath, 'runtime', 'jre', 'bin', 'java.exe');
@@ -87,6 +88,14 @@ async function start(resourcesPath, config, log) {
 
   const cloud = cloudCredential(config);
 
+  // Inherited, then scrubbed. In the production edition no cloud variable reaches the JVM even if
+  // a machine-level one was set by hand for a pilot — the backend would ignore it anyway (its sync
+  // beans do not exist there), but a credential that is never passed cannot be logged either.
+  const inherited = { ...process.env };
+  delete inherited.LUMORA_CLOUD_TOKEN;
+  delete inherited.LUMORA_CLOUD_URL;
+  delete inherited.LUMORA_EDITION;
+
   log('Starting the till.');
   const child = spawn(
     javaBinary(resourcesPath),
@@ -103,8 +112,10 @@ async function start(resourcesPath, config, log) {
     ],
     {
       env: {
-        ...process.env,
+        ...inherited,
         SPRING_PROFILES_ACTIVE: 'desktop',
+        // Which build this is (edition.cjs). The backend fails closed to local on anything else.
+        LUMORA_EDITION: edition(),
         SERVER_PORT: String(config.backendPort),
         LOCAL_DATABASE_URL: `jdbc:postgresql://127.0.0.1:${config.dbPort}/${config.dbName}`,
         LOCAL_DATABASE_USER: config.dbUser,

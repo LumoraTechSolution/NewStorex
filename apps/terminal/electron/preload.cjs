@@ -40,6 +40,18 @@ contextBridge.exposeInMainWorld('lumora', {
     },
   },
 
+  backup: {
+    /**
+     * The second-drive copy (M7-09): which folder, how fresh, and whether it is on the same disk
+     * as the data. Paths only — never the archive bytes.
+     */
+    status: () => ipcRenderer.invoke('backup:status'),
+    /** Opens the native folder picker in the main process; the renderer never names a path. */
+    chooseMirror: () => ipcRenderer.invoke('backup:chooseMirror'),
+    /** Copies the newest local archive to the chosen drive now — after plugging the stick in. */
+    copyNow: () => ipcRenderer.invoke('backup:copyNow'),
+  },
+
   setup: {
     /**
      * Writes the shop's cloud token to `runtime.json` (M5-03). Called once, by the last step

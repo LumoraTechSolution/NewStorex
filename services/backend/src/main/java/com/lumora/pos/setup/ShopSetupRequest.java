@@ -31,6 +31,9 @@ import jakarta.validation.constraints.NotBlank;
  * @param ownerName who they are, shown on screen and against every sale they ring up
  * @param ownerPin their PIN. The only secret on this form, never echoed back, and hashed by
  *     {@code UserService} rather than here so there is one BCrypt cost in the codebase.
+ * @param licenceKey the {@code STOREX1.…} key issued for this PC (M7-08). Required by the
+ *     production (local) build and ignored by the hybrid test build, so nullable here and enforced
+ *     by {@code ShopSetupService}.
  */
 public record ShopSetupRequest(
         @NotBlank String shopName,
@@ -43,4 +46,5 @@ public record ShopSetupRequest(
         String supplierAddress,
         @NotBlank String ownerCode,
         @NotBlank String ownerName,
-        @NotBlank String ownerPin) {}
+        @NotBlank String ownerPin,
+        String licenceKey) {}

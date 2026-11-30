@@ -97,7 +97,50 @@ ipcMain.handle('update:state', () => updateState);
  * than as "setup failed" — the two have very different recoveries, and only one of them is
  * "type your shop's name again".
  */
+/**
+ * The backup drive (M7-09): where it is, how fresh its newest copy is, and the folder picker.
+ *
+ * The picker is a native dialog opened from here rather than a path typed in the renderer, so the
+ * renderer never chooses a path on this machine by itself. The back office shows the button to the
+ * owner only; the choice is a convenience setting, not a secret, so that is the right weight.
+ */
+ipcMain.handle('backup:status', () => {
+  const backup = require('./services/backup.cjs');
+  const { edition } = require('./services/edition.cjs');
+  return { edition: edition(), ...backup.mirrorStatus() };
+});
+
+ipcMain.handle('backup:chooseMirror', async () => {
+  const backup = require('./services/backup.cjs');
+  const { edition } = require('./services/edition.cjs');
+  const picked = await dialog.showOpenDialog(mainWindow ?? undefined, {
+    title: 'Choose where to keep a second copy of every backup',
+    buttonLabel: 'Use this folder',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (!picked.canceled && picked.filePaths[0]) {
+    backup.saveMirrorDir(picked.filePaths[0]);
+    // A copy now, so the owner sees it work while they are still looking at the screen.
+    const newest = backup.newestLocalArchive();
+    if (newest) await backup.copyToMirror(newest, { dir: picked.filePaths[0] });
+  }
+  return { edition: edition(), ...backup.mirrorStatus() };
+});
+
+ipcMain.handle('backup:copyNow', async () => {
+  const backup = require('./services/backup.cjs');
+  const { edition } = require('./services/edition.cjs');
+  const newest = backup.newestLocalArchive();
+  const dir = backup.mirrorDir();
+  if (newest && dir) await backup.copyToMirror(newest, { dir });
+  return { edition: edition(), ...backup.mirrorStatus() };
+});
+
 ipcMain.handle('setup:saveCloudCredential', async (_event, credential) => {
+  if (require('./services/edition.cjs').isLocal()) {
+    // The wizard never offers the step in this build; this is for anything that asks anyway.
+    return { ok: false, error: 'This edition of StoreX does not connect to a cloud' };
+  }
   try {
     const { saveCloudCredential } = require('./services/runtimeConfig.cjs');
     const token = typeof credential?.token === 'string' ? credential.token.trim() : '';

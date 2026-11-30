@@ -18,6 +18,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 const APP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'storex-appdata-'));
 const REAL_APP_DATA = process.env.LOCALAPPDATA;
 process.env.LOCALAPPDATA = APP_DATA;
+// The cloud-upload half below only exists in the hybrid (test) build; edition.cjs reads this once,
+// at first use, in a development run. The production build's refusal is in edition.test.js.
+process.env.LUMORA_EDITION = 'hybrid';
 
 /**
  * Backups, against a real Postgres (M5-04, M5-05).
@@ -461,5 +464,87 @@ describe('uploadToCloud', () => {
         'storex-2026-09-01T0314.dump',
       ),
     ).toBe('unknown-terminal');
+  });
+});
+
+describe('copyToMirror (M7-09)', () => {
+  const HOUR = 60 * 60 * 1000;
+  let source;
+  let drive;
+
+  beforeEach(() => {
+    source = fs.mkdtempSync(path.join(os.tmpdir(), 'storex-local-'));
+    drive = fs.mkdtempSync(path.join(os.tmpdir(), 'storex-usb-'));
+  });
+
+  afterEach(async () => {
+    fs.rmSync(source, { recursive: true, force: true });
+    fs.rmSync(drive, { recursive: true, force: true });
+    const backup = await import('./services/backup.cjs');
+    fs.rmSync(backup.mirrorStateFile(), { force: true });
+  });
+
+  function archive(name, body = 'a pg_dump archive') {
+    const file = path.join(source, name);
+    fs.writeFileSync(file, body);
+    return file;
+  }
+
+  it('copies the archive whole and leaves no .part behind', async () => {
+    const backup = await import('./services/backup.cjs');
+    const file = archive('storex-2026-11-19T0800.dump', 'x'.repeat(4096));
+
+    expect(await backup.copyToMirror(file, { dir: drive })).toBe('copied');
+
+    expect(fs.readdirSync(drive)).toEqual(['storex-2026-11-19T0800.dump']);
+    expect(fs.readFileSync(path.join(drive, 'storex-2026-11-19T0800.dump'), 'utf8')).toBe(
+      'x'.repeat(4096),
+    );
+    expect(backup.mirrorStatus(Date.now(), drive).state).toBe('ok');
+  });
+
+  it('a drive that is not plugged in is remembered, not thrown', async () => {
+    const backup = await import('./services/backup.cjs');
+    const file = archive('storex-2026-11-19T0800.dump');
+    const unplugged = path.join(drive, 'not-there');
+
+    expect(await backup.copyToMirror(file, { dir: unplugged })).toBe('missing');
+
+    const status = backup.mirrorStatus(Date.now(), unplugged);
+    expect(status.state).toBe('stale');
+    expect(status.lastError).toContain('plugged in');
+  });
+
+  it('keeps only the newest fourteen on the drive', async () => {
+    const backup = await import('./services/backup.cjs');
+    for (let day = 1; day <= 16; day += 1) {
+      const name = `storex-2026-11-${String(day).padStart(2, '0')}T0800.dump`;
+      await backup.copyToMirror(archive(name), { dir: drive });
+    }
+
+    const kept = fs.readdirSync(drive).sort();
+    expect(kept).toHaveLength(backup.MIRROR_KEEP);
+    expect(kept[0]).toBe('storex-2026-11-03T0800.dump');
+    expect(kept.at(-1)).toBe('storex-2026-11-16T0800.dump');
+  });
+
+  it('says so when the newest copy is more than two days old', async () => {
+    const backup = await import('./services/backup.cjs');
+    const copiedAt = Date.now();
+    await backup.copyToMirror(archive('storex-2026-11-19T0800.dump'), {
+      dir: drive,
+      now: copiedAt,
+    });
+
+    expect(backup.mirrorStatus(copiedAt + 47 * HOUR, drive).state).toBe('ok');
+    expect(backup.mirrorStatus(copiedAt + 49 * HOUR, drive).state).toBe('stale');
+  });
+
+  it('with no drive chosen there is nothing to copy to, and the status says so', async () => {
+    const backup = await import('./services/backup.cjs');
+    expect(await backup.copyToMirror(archive('storex-2026-11-19T0800.dump'), { dir: null })).toBe(
+      'no-mirror',
+    );
+    expect(backup.mirrorStatus(Date.now(), null).state).toBe('not-set');
   });
 });
