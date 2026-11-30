@@ -27,7 +27,7 @@ can tell at a glance which tier a migration belongs to.
 | Directory  | Highest |
 | ---------- | ------- |
 | `common/`  | `V1`    |
-| `desktop/` | `V117`  |
-| `cloud/`   | `V204`  |
+| `desktop/` | `V125`  |
+| `cloud/`   | `V215`  |
 
 This table drifts. Trust the filesystem.

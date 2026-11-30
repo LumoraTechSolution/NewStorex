@@ -25,6 +25,14 @@ Everything else is a consequence of this inversion:
 - **New:** terminal → local Postgres (**the sale is final here**) → outbox → cloud. The network is on
   the critical path of nothing.
 
+> **Two editions since 2026-11-19 (ROADMAP §E D7).** Production (`pnpm dist`, edition `local`) never
+> talks to the internet: the outbox is still written in the same transaction, but nothing drains it,
+> and the till is licensed by an offline Ed25519 key (`pnpm licence`). The cloud half — drain,
+> entitlement, console, R2 backup — ships only in the **hybrid test build** (`pnpm dist:hybrid`).
+> The edition is fixed at build time and fails closed to `local`; see `Edition.java` and
+> `electron/services/edition.cjs`. Dev runs and the e2e suite are `local` unless
+> `LUMORA_EDITION=hybrid` is set; the backend test profile sets `hybrid` for the sync suites.
+
 The product this replaces is a native desktop POS whose one durable advantage is that it never stops
 working. A cloud-first POS that stalls mid-transaction loses on the only axis a shopkeeper cares
 about.

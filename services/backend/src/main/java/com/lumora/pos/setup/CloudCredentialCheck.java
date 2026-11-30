@@ -1,7 +1,9 @@
 package com.lumora.pos.setup;
 
+import com.lumora.pos.edition.Edition;
 import java.time.Duration;
 import java.util.Locale;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -34,9 +36,13 @@ import org.springframework.web.client.RestClient;
  * which on this product is a normal state and must not — a shop being set up in a back room with
  * no signal is still being set up correctly. §A's whole point is that the network is on the
  * critical path of nothing.
+ *
+ * <p><b>Hybrid edition only.</b> The production build has no cloud to check a token against, so
+ * this bean is absent there and {@code /api/setup/cloud-check} answers 404.
  */
 @Service
 @Profile("desktop")
+@ConditionalOnProperty(name = Edition.PROPERTY, havingValue = Edition.HYBRID)
 public class CloudCredentialCheck {
 
     /**

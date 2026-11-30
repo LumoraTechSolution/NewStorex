@@ -22,6 +22,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { isHybrid, isLocal } = require('./edition.cjs');
 
 /**
  * The backend's port, and the one number here that is **not** negotiable.
@@ -39,10 +40,16 @@ const path = require('node:path');
  */
 const BACKEND_PORT = 8081;
 
-/** Everything the till writes, under one root that a reinstall does not touch. */
+/**
+ * Everything the till writes, under one root that a reinstall does not touch.
+ *
+ * The hybrid (test) build keeps its own root, so installing it on a PC can never open, migrate or
+ * upload a production shop's database — the two builds have different app ids too, so neither
+ * installer upgrades over the other.
+ */
 function dataRoot() {
   const base = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(base, 'StoreX');
+  return path.join(base, isHybrid() ? 'StoreX-Hybrid' : 'StoreX');
 }
 
 const paths = {
@@ -184,6 +191,10 @@ async function loadRuntimeConfig() {
     // it is connected. Hence `?? null` rather than a generated value.
     cloudToken: existing.cloudToken ?? null,
     cloudUrl: existing.cloudUrl ?? null,
+    // The USB stick or second drive every verified backup is also copied to (M7-09), chosen in
+    // the back office. Carried forward like everything else here: this object is written back
+    // whole on every launch, and a key left out of it is a setting silently forgotten.
+    backupMirrorDir: existing.backupMirrorDir ?? null,
   };
 
   writeConfig(config);
@@ -225,6 +236,11 @@ function saveCloudCredential({ token, url }) {
  *   legitimate state that queues rather than fails.
  */
 function cloudCredential(config) {
+  // The production build has no cloud. Not "no token yet" — nothing, whatever runtime.json or a
+  // machine-level `setx /M LUMORA_CLOUD_TOKEN` left over from the pilot says.
+  if (isLocal()) {
+    return { url: null, token: null };
+  }
   return {
     url: config.cloudUrl || process.env.LUMORA_CLOUD_URL || null,
     token: config.cloudToken || process.env.LUMORA_CLOUD_TOKEN || null,

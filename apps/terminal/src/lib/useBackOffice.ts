@@ -43,7 +43,8 @@ export type Permission =
   | 'BACK_OFFICE'
   | 'MANAGE_PRODUCTS'
   | 'MANAGE_STOCK'
-  | 'MANAGE_USERS';
+  | 'MANAGE_USERS'
+  | 'MANAGE_LICENCE';
 
 export type Role = 'CASHIER' | 'SUPERVISOR' | 'MANAGER' | 'OWNER';
 
@@ -83,6 +84,26 @@ const REFRESH_AT = 2 / 3;
 
 /** Never sooner than this, so a clock skew or an absurdly short TTL cannot spin. */
 const MIN_REFRESH_MS = 5_000;
+
+/**
+ * The headers a back-office request carries: the caller's own, plus JSON and the bearer token.
+ *
+ * <p>A {@link Headers} object rather than a spread object literal, and the reason is a real bug
+ * this once had. `{ 'content-type': ..., ...init.headers }` where the caller passed
+ * `Content-Type` leaves *two* keys in the literal, and the record form of `new Headers()` appends
+ * rather than overwrites — so the request went out as
+ * `content-type: application/json, application/json`, which is not a media type any parser
+ * accepts, and Spring answered 415 on a body it would otherwise have read. Setting by name
+ * normalises the case, so a caller cannot collide with the defaults however they spell them.
+ */
+export function requestHeaders(init: RequestInit, token: string): Headers {
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && init.body !== null && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+  headers.set('authorization', `Bearer ${token}`);
+  return headers;
+}
 
 export function useBackOffice(): BackOffice {
   const [session, setSession] = useState<BackOfficeSession | null>(null);
@@ -204,11 +225,7 @@ export function useBackOffice(): BackOffice {
       const response = await fetch(path, {
         ...init,
         cache: 'no-store',
-        headers: {
-          ...(init.body ? { 'content-type': 'application/json' } : {}),
-          ...init.headers,
-          authorization: `Bearer ${token.current}`,
-        },
+        headers: requestHeaders(init, token.current),
       });
       // 204s and empty bodies are normal here — setting a PIN returns nothing.
       return (await read(response)) as T;

@@ -16,6 +16,7 @@
     "rebuild:serial": "electron-rebuild --only=serialport",
     "clean": "node -e \"for (const d of ['.next','.turbo']) require('node:fs').rmSync(d,{recursive:true,force:true})\"",
     "dist": "node ../../scripts/build-installer.mjs",
+    "dist:hybrid": "node ../../scripts/build-installer.mjs --edition=hybrid",
     "pack": "electron-builder --win --x64 --dir"
   },
   "dependencies": {
@@ -100,6 +101,10 @@
       {
         "from": "../../runtime/web",
         "to": "runtime/web"
+      },
+      {
+        "from": "../../runtime/edition.json",
+        "to": "runtime/edition.json"
       }
     ],
     "win": {

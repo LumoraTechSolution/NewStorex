@@ -1,12 +1,16 @@
 package com.lumora.pos.setup;
 
+import com.lumora.pos.edition.Edition;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The first-run wizard's API (M5-03).
@@ -50,11 +54,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class ShopSetupController {
 
     private final ShopSetupService setup;
-    private final CloudCredentialCheck cloudCheck;
+    // A provider, not the bean: the check exists only in the hybrid edition (see Edition).
+    private final ObjectProvider<CloudCredentialCheck> cloudCheck;
+    private final Edition edition;
 
-    public ShopSetupController(ShopSetupService setup, CloudCredentialCheck cloudCheck) {
+    public ShopSetupController(
+            ShopSetupService setup, ObjectProvider<CloudCredentialCheck> cloudCheck, Edition edition) {
         this.setup = setup;
         this.cloudCheck = cloudCheck;
+        this.edition = edition;
     }
 
     /**
@@ -67,7 +75,7 @@ public class ShopSetupController {
      */
     @GetMapping("/status")
     public SetupStatus status() {
-        return new SetupStatus(setup.isProvisioned());
+        return new SetupStatus(setup.isProvisioned(), edition.name());
     }
 
     /**
@@ -99,7 +107,14 @@ public class ShopSetupController {
      */
     @PostMapping("/cloud-check")
     public CloudCredentialCheck.Result checkCloud(@RequestBody CloudCheckRequest request) {
-        return cloudCheck.check(request.cloudUrl(), request.token());
+        CloudCredentialCheck check = cloudCheck.getIfAvailable();
+        if (check == null) {
+            // The production build has no cloud. A 404 rather than a "not reachable" answer, so a
+            // stale wizard can never read it as "fine, carry on and save the token".
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "This edition of StoreX does not connect to a cloud");
+        }
+        return check.check(request.cloudUrl(), request.token());
     }
 
     /** @param cloudUrl the address to ask, and {@code token} the credential to ask about */
@@ -116,6 +131,9 @@ public class ShopSetupController {
         return setup.provision(request);
     }
 
-    /** @param provisioned true when this till already belongs to a shop */
-    public record SetupStatus(boolean provisioned) {}
+    /**
+     * @param provisioned true when this till already belongs to a shop
+     * @param edition {@code local} or {@code hybrid}: whether the wizard offers the cloud step
+     */
+    public record SetupStatus(boolean provisioned, String edition) {}
 }

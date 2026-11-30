@@ -43,7 +43,13 @@ public enum Permission {
      * <p>The one permission that can grant every other one, which is why only OWNER holds it. A
      * MANAGER who could appoint managers is an owner in everything but name.
      */
-    MANAGE_USERS("manage users");
+    MANAGE_USERS("manage users"),
+
+    /**
+     * Enter or renew the till's licence key (M7-08). OWNER only, like MANAGE_USERS: the person who
+     * pays for the licence is the person who should be changing it.
+     */
+    MANAGE_LICENCE("change the licence");
 
     private final String description;
 

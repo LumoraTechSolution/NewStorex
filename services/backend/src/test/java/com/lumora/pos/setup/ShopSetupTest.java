@@ -136,7 +136,7 @@ class ShopSetupTest {
                 null,
                 "owner",
                 "Nimal Perera",
-                "9134");
+                "9134", null);
     }
 
     // ----------------------------------------------------------------- the state it exists for
@@ -206,7 +206,7 @@ class ShopSetupTest {
         ShopSetupRequest spaced =
                 new ShopSetupRequest(
                         "Galle Traders", "G LL", "Galle Main", "T2", null, null, null, null,
-                        "OWNER", "Nimal Perera", "9134");
+                        "OWNER", "Nimal Perera", "9134", null);
 
         assertThatThrownBy(() -> setup.provision(spaced))
                 .isInstanceOf(RejectedException.class)
@@ -283,7 +283,7 @@ class ShopSetupTest {
         ShopSetupRequest badPin =
                 new ShopSetupRequest(
                         "Galle Traders", "GLL", "Galle Main", "T2", null, null, null, null,
-                        "OWNER", "Nimal Perera", "1");
+                        "OWNER", "Nimal Perera", "1", null);
 
         assertThatThrownBy(() -> setup.provision(badPin)).isInstanceOf(RejectedException.class);
 
@@ -326,7 +326,7 @@ class ShopSetupTest {
         ShopSetupRequest noAddress =
                 new ShopSetupRequest(
                         "Galle Traders", "GLL", "Galle Main", "T2", "   ", null, null, null,
-                        "OWNER", "Nimal Perera", "9134");
+                        "OWNER", "Nimal Perera", "9134", null);
 
         setup.provision(noAddress);
 

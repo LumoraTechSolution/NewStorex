@@ -1,6 +1,8 @@
 # Lumora POS — Build Roadmap
 
-> **Current position:** **M5 is out of code and M6 is out of tasks; what is left in both needs a person.** `M5-06` put a shop's whole database somewhere other than the shop: the till uploads its verified `pg_dump` once a day — not twice, because the local copy is free and this one crosses somebody's mobile data — and the cloud recomputes the SHA-256 from what actually arrived, deleting anything it cannot vouch for. The storage decision had to be **asked rather than assumed**: the obvious implementation writes to the cloud host's filesystem, which Render recreates on every deploy, so every archive would have evaporated at the next release while the till was told everything was fine. **Cloudflare R2**, chosen 2026-09-01; the bucket and its five variables are a deployment step nobody has performed yet. `M5-10` settled what erasure means when a shop must keep its accounts: **anonymisation** — the personal fields are destroyed, the row keeps its id, and a Z-report printed last week still reconciles. An issued tax invoice keeps what it was printed with, because the buyer filed it. `M5-11` is **built and deliberately switched off**: an update channel is remote code execution on every till, so it refuses to run on a build that is not code-signed, and there is no certificate. There is also **no restart-now button anywhere in the renderer or the bridge** — an update lands when the shop closes StoreX and at no other moment. Then the five owner-console tasks the 30 August conversation asked for. `M6-10` fixed the sharpest thing on that list — _eleven attentions and nothing to do about them_ — with a table rather than a boolean, because a shift is a synced aggregate and the next delivery would have silently un-reviewed it; reviewed is **not gone**, which is what makes the button safe to press. It is also the **console's first and only write**, a widening narrow enough to state in a sentence. `M6-11` gave the shift history a date range and a keyset cursor — `OFFSET` is wrong here rather than slow, and the failure is a shift counted twice in a list being reconciled against a drawer. `M6-12` built the stock half `ConsoleReportService` has been admitting was missing since M4-07, still `Σ movements` on both tiers, still refusing to confuse a blank reorder point with a zero. `M6-13` finally put a **person** on a cloud shift, carrying both the uuid and a name snapshot because shifts and users drain through one outbox with no ordering between them. `M6-14` **is now the console**, not a prototype beside it: the hero is not a number but _is the shop open, who is on the till, did anything just happen_ — with the takings priced against a normal one of this weekday by this hour, and the pulse drawing today against that same normal day across the trading hours. **551 backend, 189 domain, 102 terminal, 41 console tests green.** `M6-15` made the product code optional — generated from the category when it is left blank, and untouched when it is typed — after finding that the obvious `max(sku)` implementation reissues codes whenever a product is renamed, because `save` rewrites the code and nothing here is ever deleted. `M6-16` closed the dead end an unknown scan used to be: scanning a packet into the back office either opens the product carrying that code or starts a new one with the code already filled in — kept **out of the till**, because a create there either interrupts a queue for a PIN or lets anyone at the counter invent an unpriced product. `M6-17` put an Excel template behind a download button on the import panel — a front for the CSV import rather than a second format, with barcode cells held as Text so Excel cannot turn an EAN into `4.79E+12`. `M6-18` put ranked suggestions under the Products screen's Find box, and `M6-19` made a scan work with no field focused — refused while a product form is open, so it cannot discard a half-typed price. **Still needing a person: the R2 bucket, a code-signing certificate, `M5-05`'s restore run against the real installer, `M5-12`'s pilot month — and Gates M1, M2, M3 and M6, every one of which has been outstanding since before any of this.**
+> **Current position:** **M7 is in code: production StoreX no longer talks to the internet.** Free hosting is not something to put under a paying shop (§E **D7**, 2026-11-19), so the build now comes in two editions fixed at build time. `pnpm dist` makes the **local** (production) installer: no outbox drain, no licence pull, no cloud backup, no update feed — the cloud beans are **never created**, not merely switched off, and a stale `setx /M LUMORA_CLOUD_TOKEN` from the pilot is ignored. The outbox is still written in the same transaction, so §A1 holds and a shop can move to hybrid later without losing history. `pnpm dist:hybrid` makes **StoreX Hybrid (Test)** — its own app id and data folder, a TEST mark on the strip — for trialling the cloud. Production is licensed by an **offline Ed25519 key** tied to the PC's code, issued with `pnpm licence issue`; expiry is set per key, with a 14-day warning, 14 days' grace, then **new sales stop and nothing else does**. The R2 copy is replaced in production by a **second-drive copy** chosen in Back office → Backups, with a warning when it is over two days old. **581 backend, 189 domain, 130 terminal, 41 console tests green.** Still needing a person: **Gate M7** on the real till (zero non-loopback connections, a key issued for that PC, a USB drive unplugged and plugged back), a code-signing certificate for the SmartScreen warning, `M5-05`'s restore run, `M5-12`'s pilot month, and Gates M1, M2, M3 and M6.
+>
+> _Before M7:_ **M5 is out of code and M6 is out of tasks; what is left in both needs a person.** `M5-06` put a shop's whole database somewhere other than the shop: the till uploads its verified `pg_dump` once a day — not twice, because the local copy is free and this one crosses somebody's mobile data — and the cloud recomputes the SHA-256 from what actually arrived, deleting anything it cannot vouch for. The storage decision had to be **asked rather than assumed**: the obvious implementation writes to the cloud host's filesystem, which Render recreates on every deploy, so every archive would have evaporated at the next release while the till was told everything was fine. **Cloudflare R2**, chosen 2026-09-01; the bucket and its five variables are a deployment step nobody has performed yet. `M5-10` settled what erasure means when a shop must keep its accounts: **anonymisation** — the personal fields are destroyed, the row keeps its id, and a Z-report printed last week still reconciles. An issued tax invoice keeps what it was printed with, because the buyer filed it. `M5-11` is **built and deliberately switched off**: an update channel is remote code execution on every till, so it refuses to run on a build that is not code-signed, and there is no certificate. There is also **no restart-now button anywhere in the renderer or the bridge** — an update lands when the shop closes StoreX and at no other moment. Then the five owner-console tasks the 30 August conversation asked for. `M6-10` fixed the sharpest thing on that list — _eleven attentions and nothing to do about them_ — with a table rather than a boolean, because a shift is a synced aggregate and the next delivery would have silently un-reviewed it; reviewed is **not gone**, which is what makes the button safe to press. It is also the **console's first and only write**, a widening narrow enough to state in a sentence. `M6-11` gave the shift history a date range and a keyset cursor — `OFFSET` is wrong here rather than slow, and the failure is a shift counted twice in a list being reconciled against a drawer. `M6-12` built the stock half `ConsoleReportService` has been admitting was missing since M4-07, still `Σ movements` on both tiers, still refusing to confuse a blank reorder point with a zero. `M6-13` finally put a **person** on a cloud shift, carrying both the uuid and a name snapshot because shifts and users drain through one outbox with no ordering between them. `M6-14` **is now the console**, not a prototype beside it: the hero is not a number but _is the shop open, who is on the till, did anything just happen_ — with the takings priced against a normal one of this weekday by this hour, and the pulse drawing today against that same normal day across the trading hours. **551 backend, 189 domain, 102 terminal, 41 console tests green.** `M6-15` made the product code optional — generated from the category when it is left blank, and untouched when it is typed — after finding that the obvious `max(sku)` implementation reissues codes whenever a product is renamed, because `save` rewrites the code and nothing here is ever deleted. `M6-16` closed the dead end an unknown scan used to be: scanning a packet into the back office either opens the product carrying that code or starts a new one with the code already filled in — kept **out of the till**, because a create there either interrupts a queue for a PIN or lets anyone at the counter invent an unpriced product. `M6-17` put an Excel template behind a download button on the import panel — a front for the CSV import rather than a second format, with barcode cells held as Text so Excel cannot turn an EAN into `4.79E+12`. `M6-18` put ranked suggestions under the Products screen's Find box, and `M6-19` made a scan work with no field focused — refused while a product form is open, so it cannot discard a half-typed price. **Still needing a person: the R2 bucket, a code-signing certificate, `M5-05`'s restore run against the real installer, `M5-12`'s pilot month — and Gates M1, M2, M3 and M6, every one of which has been outstanding since before any of this.**
 
 **Source of truth for design:** [Building Lumora POS — Development Guide](https://claude.ai/code/artifact/c2c24386-6677-440a-a989-cf4d83ff8ff8). This roadmap is the _execution_ document; the guide is the _design_ document. When they conflict, the guide wins on design and this file wins on sequencing. Revise both when decisions change rather than letting the code drift.
 
@@ -313,6 +315,24 @@ Inserted before M5 deliberately. The installer packages a UI, and a pilot shop t
 
 ---
 
+### M7 · Production is local-only <sub>2026-11-19</sub>
+
+- [x] **M7-01** Edition switch in the backend <sub>done 2026-11-19</sub> — `lumora.edition` (`LUMORA_EDITION`), anything but `hybrid` is local. `SyncWorker`, `HttpCloudSyncClient` and `CloudCredentialCheck` carry `@ConditionalOnProperty` and **do not exist** in local; `/api/setup/cloud-check` answers 404 rather than "unreachable", which the wizard would read as "save it anyway". The outbox is still written. `LocalEditionTest` proves the beans are absent
+- [x] **M7-02** Edition switch in Electron <sub>done 2026-11-19</sub> — a packaged till reads **only** `resources/runtime/edition.json`; no environment variable can switch a production install onto the cloud. In local: no cloud credential (runtime.json and machine env both ignored), no R2 upload, no update check, cloud env vars scrubbed before the JVM starts. `edition.test.js`
+- [x] **M7-03** Two installers from one script <sub>done 2026-11-19</sub> — `pnpm dist` (local) and `pnpm dist:hybrid`. The hybrid build is `StoreX Hybrid (Test)`, app id `lk.lumora.storex.hybrid`, data in `%LOCALAPPDATA%\StoreX-Hybrid`, so it never upgrades over, opens, or offers to delete a production shop. The local build has **no `publish` block**, which also ends the `LUMORA_UPDATE_URL` build failure
+- [x] **M7-04** The till's screens in the local edition <sub>done 2026-11-19</sub> — the strip says **LOCAL — every sale is saved on this computer** and never OFFLINE; the wizard has no cloud step; the cloud licence notice is hybrid-only
+- [x] **M7-05** The hybrid build is visibly a test build <sub>done 2026-11-19</sub> — a TEST BUILD mark on every hybrid strip
+- [x] **M7-06** Hosting docs say test-only <sub>done 2026-11-19</sub> — `DEPLOYMENT.md`, `docs/releasing.md`, `CLAUDE.md`
+- [x] **M7-07** E2E in the real window, as the local edition <sub>done 2026-11-19</sub> — `local-edition.spec.ts`: LOCAL strip, backend answers `local`, cloud check 404, licence notice agrees with the backend
+- [x] **M7-08** Offline licence key at install <sub>done 2026-11-19</sub> — Ed25519 (built into Java 17 and Node; the Keygen/hive-license/Signet pattern, License3j rejected for unreliable MAC binding). `STOREX1.<payload>.<signature>`, locked to a **machine code** from Windows' `MachineGuid` read by the backend itself. Expiry chosen per key or never. VALID → EXPIRING (14 days) → GRACE (14 days) → BLOCKED, where **only new sales stop**; judged against `max(now, last_seen_at)` so winding the clock back does not help. A till with no key, or a backup restored onto another PC, gets 14 days. First wizard step; Back office → Licence to renew (owner only, `MANAGE_LICENCE`). `V125`; `pnpm licence keygen|issue|show`; the private key lives in `%USERPROFILE%\.storex`, never the repo. 15 tests, including a key issued by the Node tool verified in Java
+- [x] **M7-09** Second-drive backup copy <sub>done 2026-11-19</sub> — every verified backup is also copied to a folder the owner picks (USB stick or second disk), `.part` then rename with a size check, newest 14 kept. A drive that is not plugged in is remembered, not thrown. The strip warns when no drive is chosen or the newest copy is over 48 h old; the back office says when the chosen folder is on the same drive as the data. 5 tests
+
+> **⛔ Gate M7** — The **production installer** on the real till: (1) a stale `setx /M LUMORA_CLOUD_TOKEN` is set and ignored; (2) setup takes a key issued with `pnpm licence issue` for that PC's code; (3) 30 minutes of selling with **zero non-loopback connections** from StoreX's java, electron and postgres processes (`Get-NetTCPConnection`); (4) the USB drive unplugged shows the warning and selling is unaffected, plugged back in and **Copy now** clears it.
+>
+> - [ ] **GATE-M7** executed and passed
+
+---
+
 ## §D — Compliance track
 
 Sri Lanka is mid-transition from self-kept records to government-linked fiscal invoicing. This is a deadline, and also the single biggest commercial opportunity: POS is normally impossible to displace because switching costs more than staying — a mandate that forces a large share of the market to re-tool anyway removes that inertia. Being compliant _early_ means competing for buyers who are already shopping.
@@ -339,14 +359,15 @@ Two things must land before the mandate bites: **IRD invoice-format compliance**
 
 Tracked here so none of them silently becomes a default.
 
-| ID     | Decision                    | Recommendation                                                                                                                                                                                                                                               | Resolve by | Status        |
-| ------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------- |
-| **D1** | Variance threshold          | **Settled 2026-08-20** — per-tenant, in `tenant_settings.cash_variance_threshold_minor`, defaulting to LKR 100.00. Compared against the **absolute** variance: a drawer over is usually a sale nobody rang up.                                               | M2         | - [x] settled |
-| **D2** | Store-credit limits offline | Moot at single till. From v2, either accept a bounded overshoot or restrict credit sales to online-only — decide deliberately rather than discovering it.                                                                                                    | before v2  | - [ ] open    |
-| **D3** | Brand palette contrast      | **Settled 2026-08-13** — StoreX logo blue `#0FA0F3` is identity only (2.9:1 on white). `--lum-accent` is that hue darkened to `#0973AF` (5.2:1); terminal keeps `#0FA0F3` at 6.2:1 on dark.                                                                  | M1         | - [x] settled |
-| **D4** | Monorepo migration          | **Settled** — greenfield monorepo from M0-01, so the money path is never implemented twice                                                                                                                                                                   | —          | - [x] settled |
-| **D6** | Light mode on the till      | **Settled 2026-08-13 — the till gets light mode.** An explicit, persisted, per-machine choice that defaults to dark; deliberately _not_ an OS preference. Adding it exposed four AA failures in the light palette, all now fixed. See below.                 | M1         | - [x] settled |
-| **D5** | Backup strategy             | **Settled 2026-09-01** — three copies: `pgdata`, a local `pg_dump` twice a day (M5-04), and a whole-database archive in Cloudflare R2 once a day (M5-06). The cloud's synced aggregates are explicitly _not_ the third copy; they carry no invoice counters. | M5         | - [x] settled |
+| ID     | Decision                    | Recommendation                                                                                                                                                                                                                                                                                                                                                                        | Resolve by | Status        |
+| ------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- |
+| **D1** | Variance threshold          | **Settled 2026-08-20** — per-tenant, in `tenant_settings.cash_variance_threshold_minor`, defaulting to LKR 100.00. Compared against the **absolute** variance: a drawer over is usually a sale nobody rang up.                                                                                                                                                                        | M2         | - [x] settled |
+| **D2** | Store-credit limits offline | Moot at single till. From v2, either accept a bounded overshoot or restrict credit sales to online-only — decide deliberately rather than discovering it.                                                                                                                                                                                                                             | before v2  | - [ ] open    |
+| **D3** | Brand palette contrast      | **Settled 2026-08-13** — StoreX logo blue `#0FA0F3` is identity only (2.9:1 on white). `--lum-accent` is that hue darkened to `#0973AF` (5.2:1); terminal keeps `#0FA0F3` at 6.2:1 on dark.                                                                                                                                                                                           | M1         | - [x] settled |
+| **D4** | Monorepo migration          | **Settled** — greenfield monorepo from M0-01, so the money path is never implemented twice                                                                                                                                                                                                                                                                                            | —          | - [x] settled |
+| **D6** | Light mode on the till      | **Settled 2026-08-13 — the till gets light mode.** An explicit, persisted, per-machine choice that defaults to dark; deliberately _not_ an OS preference. Adding it exposed four AA failures in the light palette, all now fixed. See below.                                                                                                                                          | M1         | - [x] settled |
+| **D5** | Backup strategy             | **Settled 2026-09-01** — three copies: `pgdata`, a local `pg_dump` twice a day (M5-04), and a whole-database archive in Cloudflare R2 once a day (M5-06). The cloud's synced aggregates are explicitly _not_ the third copy; they carry no invoice counters. **Revised 2026-11-19 (D7):** in production the third copy is a USB stick or second drive (M7-09); R2 is hybrid-only.     | M5         | - [x] settled |
+| **D7** | Production hosting          | **Settled 2026-11-19 — production is local-only; hybrid is a test phase.** Free hosting (Render, Neon, Vercel free tiers) is not reliable enough to sell on. Two editions fixed at build time, failing closed to local; production licensed by an offline machine-locked key; the cloud stays deployed for the hybrid test build and the console. Revisit when there is paid hosting. | M7         | - [x] settled |
 
 **Also settled** (from the guide's §10, recorded so they are not relitigated): modern stack re-architected offline-first with local install as the hero deployment · two apps split by backend · movements and ledgers throughout, never stored balances · outbox with `client_uuid` idempotency, push-only in v1 · per-terminal invoice number blocks from day one · ESC/POS via the Electron main process, replacing QZ Tray.
 
@@ -383,6 +404,96 @@ Run every item before every release, not once per milestone.
 ---
 
 ## §G — Progress log
+
+### The licence screen could not save a valid key — one header, sent twice
+
+Found 2026-11-30 on the installed till. "Check key" accepted the key and printed its
+contents; "Use this key" answered **HTTP 415**, which reads as a bad key and is not.
+
+- **`fetch` appends duplicate header names, it does not overwrite them.**
+  `LicenceScreen` passed `Content-Type` while `useBackOffice.request` added
+  `content-type` for any request with a body. Two keys in a plain object literal are one
+  header to `new Headers(record)`, which appended both: the till sent
+  `content-type: application/json, application/json`. Spring rejects that as a media type
+  it has no reader for, before the body is bound or the token is checked.
+- **Every other caller was saved by not knowing the helper's defaults.** `office.request`
+  has forty-three call sites and the licence install was the only one that set a content type
+  itself, because it was written against the plain-`fetch` sibling in `useLicence.ts`.
+- **The helper now sets headers by name.** `requestHeaders()` builds a real `Headers` and
+  `set`s `content-type` and `authorization`, so case cannot collide however a caller
+  spells it, and a caller cannot replace the bearer token. It is exported and unit-tested
+  (`useBackOffice.test.ts`) — the hook itself has no test harness.
+- **Reproduced against the running till before changing anything**, and that is the part
+  worth repeating: `POST /api/licence` with the doubled media type answers 415, with a
+  single one 422. A 415 anywhere in this app means a malformed request, never a refused one.
+- **422 is this backend's answer to a bad token**, from `RejectedException`, not 401. That
+  looked like an auth hole while reading a 422 next to a bogus bearer, and is not one.
+
+### The installer build needs one unpack done by hand on this machine
+
+`pnpm dist` reached electron-builder and died there on 2026-11-30, four times over, on
+`Cannot create symbolic link ... darwin/10.12/lib/libssl.dylib` — on a Windows-only build.
+electron-builder unpacks its `winCodeSign` toolset before any NSIS target, signed or not, and
+that archive carries the macOS symlinks. Creating a symlink on Windows needs a privilege a
+normal account does not hold, which is the same privilege behind `node-linker=hoisted` in
+`.npmrc`. Unpacking the archive without `darwin/` into
+`%LOCALAPPDATA%/electron-builder/Cache/winCodeSign/winCodeSign-2.6.0` fixed it for good; the
+build now prints that remedy when it sees the half-unpacked cache, and
+[docs/releasing.md](docs/releasing.md) carries it. Developer Mode would settle it properly.
+
+### M7 — production stops talking to the internet, and learns to license itself
+
+Decided 2026-11-19 (§E **D7**): free hosting is not something to sell on, so client tills are
+local-only and the cloud becomes a test phase. Three choices were the user's, asked rather than
+assumed: **two installers** rather than a hidden switch, **local + second-drive** backups, and a
+licence **at install** that is machine-locked, dated per key, and stops only new sales after
+14 days' warning and 14 days' grace.
+
+- **Not created, rather than switched off.** `lumora.sync.enabled=false` already existed and was
+  not used. A disabled bean is one refactor from running; a bean that was never created cannot be
+  called by mistake. `SyncWorker`, `HttpCloudSyncClient` and `CloudCredentialCheck` are behind
+  `@ConditionalOnProperty` — the codebase's first — and `Edition` parses the value exactly as that
+  annotation does (ignoring case, **not** trimming), so the strip and the beans cannot disagree.
+- **`/api/setup/cloud-check` answers 404, not "unreachable".** The wizard treats "unreachable" as
+  "save the token anyway", which in a production build is precisely wrong.
+- **The pilot tills' `setx /M LUMORA_CLOUD_TOKEN` would have survived the switch.** The
+  backend would have ignored it, but Electron would still have passed it in, and `backup.cjs`
+  would still have uploaded with it. Local now resolves no credential at all and scrubs the cloud
+  variables from the JVM's environment.
+- **A packaged till reads its edition from one file only.** An environment variable that could
+  flip a production install to hybrid is a support call waiting to happen; dev runs still use
+  `LUMORA_EDITION`.
+- **The hybrid build needed its own data folder, not just its own name.** Same app id meant the
+  test installer would upgrade over a production one; same `%LOCALAPPDATA%\StoreX` meant its
+  uninstaller would offer to delete a real shop's history. `installer.nsh` now picks the folder from
+  `PRODUCT_NAME`.
+- **`*.pem` is gitignored**, which would have silently left the licence public key out of every
+  clone — a build that cannot verify any key. Two explicit exceptions; the signing key lives in
+  `%USERPROFILE%\.storex` and never near the repo.
+- **Licensing: Ed25519 and nothing else.** Built into Java 17 and Node, so no library; the
+  Keygen / hive-license / Signet pattern. License3j was rejected because its own maintainer calls
+  its MAC/UUID binding unreliable. The machine code is `SHA-256("storex:" + MachineGuid)`, read by
+  the backend from the registry, because an environment variable would let one PC claim another's
+  code. Expiry is judged against `max(now, last_seen_at)`, so winding the clock back does not help.
+- **A forged-key check that "passed" taught one thing.** Changing the _last_ character of a
+  signature was accepted — because in base64url that character carries four padding bits, and the
+  decoded signature is byte-for-byte the same. Not a forgery; a mid-string change is refused. The
+  test suite's tamper test changes the payload for that reason.
+- **The back-office e2e specs asked for "the" status.** The licence and backup notices are live
+  regions too, so 14 specs hit strict-mode violations; they now look inside `main`. A first re-run
+  then failed everything because the crashed run left Electron holding the single-instance lock —
+  every new window quit on launch.
+
+Verified 2026-11-19: **581 backend** tests (`LocalEditionTest`, `EditionTest`, 15 `LicenceTest`
+including a key issued by `scripts/licence.mjs` verified in Java), **189 domain, 130 terminal,
+41 console** unit tests; typecheck and lint clean. E2E in the real Electron window, running as the
+local edition: **60 of 61** passed, the one failure a dropped keystroke (`ceylon` typed as
+`celon`) in the Find-suggestion test, which then passed 4 of 4 on repeat. `pnpm dist` and
+`pnpm dist:hybrid` both built (196 MB each); the local one has `edition.json` = local and no
+`app-update.yml`. The packaged backend jar, run against `lumora_local`, reported this PC's real
+machine code, accepted a key signed with the real signing key, refused another PC's key and two
+tampered ones by name, and held **zero non-loopback connections** over a minute past the old
+15-second sync start. **Not** verified: the installer on the real till — that is Gate M7.
 
 ### M6-18, M6-19 — suggestions in Find, and a scan that is not lost
 

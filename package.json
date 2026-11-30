@@ -11,6 +11,7 @@
     "build": "turbo run build",
     "stage:runtime": "node scripts/stage-runtime.mjs",
     "dist": "node scripts/build-installer.mjs",
+    "dist:hybrid": "node scripts/build-installer.mjs --edition=hybrid",
     "dev": "turbo run dev",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -29,7 +30,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "licence": "node scripts/licence.mjs"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

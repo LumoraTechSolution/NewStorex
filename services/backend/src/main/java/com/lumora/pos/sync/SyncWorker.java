@@ -2,6 +2,7 @@ package com.lumora.pos.sync;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lumora.pos.edition.Edition;
 import com.lumora.pos.entitlement.EntitlementStore;
 import com.lumora.pos.shop.LocalShop;
 import java.time.Duration;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,9 +29,13 @@ import org.springframework.stereotype.Component;
  *
  * <p>The one rule it must never break is that a row is acked only once the cloud says it has the
  * row. Acking optimistically would silently lose a shop's takings.
+ *
+ * <p><b>Hybrid edition only.</b> In the production (local) build this bean does not exist, so
+ * there is no drain to switch off and no client to call by mistake — see {@link Edition}.
  */
 @Component
 @Profile("desktop")
+@ConditionalOnProperty(name = Edition.PROPERTY, havingValue = Edition.HYBRID)
 public class SyncWorker {
 
     private static final Logger log = LoggerFactory.getLogger(SyncWorker.class);
@@ -41,6 +47,7 @@ public class SyncWorker {
     private final ObjectMapper objectMapper;
     private final EntitlementStore entitlements;
     private final LocalShop shop;
+    private final OutboxBacklog backlog;
 
     /**
      * When the downward pull last reached the cloud (M4-09). In memory rather than a column: it
@@ -57,7 +64,8 @@ public class SyncWorker {
             SyncStatus status,
             ObjectMapper objectMapper,
             EntitlementStore entitlements,
-            LocalShop shop) {
+            LocalShop shop,
+            OutboxBacklog backlog) {
         this.jdbc = jdbc;
         this.cloud = cloud;
         this.properties = properties;
@@ -65,6 +73,7 @@ public class SyncWorker {
         this.objectMapper = objectMapper;
         this.entitlements = entitlements;
         this.shop = shop;
+        this.backlog = backlog;
     }
 
     // ISO-8601, not "10s": @Scheduled parses its strings itself and only understands the
@@ -201,9 +210,7 @@ public class SyncWorker {
     }
 
     public int pendingCount() {
-        Integer n =
-                jdbc.queryForObject("SELECT count(*) FROM outbox WHERE acked_at IS NULL", Integer.class);
-        return n == null ? 0 : n;
+        return backlog.pendingCount();
     }
 
     // ------------------------------------------------------------------------- reads
@@ -312,8 +319,6 @@ public class SyncWorker {
 
     /** Exposed for the status endpoint so it can report how stale the queue is. */
     public Instant oldestPendingAt() {
-        return jdbc.queryForObject(
-                "SELECT min(created_at) FROM outbox WHERE acked_at IS NULL",
-                (rs, row) -> rs.getTimestamp(1) == null ? null : rs.getTimestamp(1).toInstant());
+        return backlog.oldestPendingAt();
     }
 }

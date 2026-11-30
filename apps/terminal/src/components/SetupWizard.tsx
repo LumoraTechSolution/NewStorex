@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { checkLicenceKey, formatDay, type LicenceDetails } from '@/lib/useLicence';
+
 /**
  * The first-run wizard (M5-03).
  *
@@ -27,11 +29,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Gate M1 says a cashier completes twenty sales without touching a mouse, and a wizard that
  * demands one on the first screen would be a strange exception to that. Enter advances, Escape
  * goes back, and the first field of each step takes focus when it appears.
+ *
+ * <h2>Two editions, two wizards (ROADMAP §E, 2026-11-19)</h2>
+ *
+ * The production build never talks to the internet, so it has no cloud step. It has a licence
+ * step instead, and puts it **first**: the key is tied to this PC's code, so the person setting up
+ * needs to read that code out and paste the key back before anything else is worth typing — and a
+ * shop whose key is for a different PC finds out before entering a single product. The key is
+ * checked on Next and checked again, and stored, inside the same transaction that creates the shop.
+ *
+ * The hybrid (test) build keeps the original four steps.
  */
 
-type Step = 'shop' | 'till' | 'owner' | 'cloud' | 'done';
+type Step = 'licence' | 'shop' | 'till' | 'owner' | 'cloud' | 'done';
 
-const STEPS: readonly Step[] = ['shop', 'till', 'owner', 'cloud'];
+const LOCAL_STEPS: readonly Step[] = ['licence', 'shop', 'till', 'owner'];
+const HYBRID_STEPS: readonly Step[] = ['shop', 'till', 'owner', 'cloud'];
 
 interface Draft {
   shopName: string;
@@ -48,6 +61,7 @@ interface Draft {
   ownerPinAgain: string;
   cloudUrl: string;
   cloudToken: string;
+  licenceKey: string;
 }
 
 const EMPTY: Draft = {
@@ -69,20 +83,50 @@ const EMPTY: Draft = {
   ownerPinAgain: '',
   cloudUrl: '',
   cloudToken: '',
+  licenceKey: '',
 };
 
-export function SetupWizard({ onComplete }: { onComplete: () => void }) {
-  const [step, setStep] = useState<Step>('shop');
+export function SetupWizard({
+  edition,
+  onComplete,
+}: {
+  edition: 'local' | 'hybrid';
+  onComplete: () => void;
+}) {
+  const STEPS = edition === 'local' ? LOCAL_STEPS : HYBRID_STEPS;
+  const [step, setStep] = useState<Step>(STEPS[0] ?? 'shop');
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cloudNote, setCloudNote] = useState<string | null>(null);
+  const [machineCode, setMachineCode] = useState<string | null>(null);
+  const [licence, setLicence] = useState<LicenceDetails | null>(null);
+  const [copied, setCopied] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
 
   const set = useCallback((field: keyof Draft, value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));
     setError(null);
+    // A different key is an unchecked key.
+    if (field === 'licenceKey') setLicence(null);
   }, []);
+
+  // The code the licence is tied to. Read from the backend, which reads it from Windows itself.
+  useEffect(() => {
+    if (edition !== 'local') return;
+    let cancelled = false;
+    void fetch('/api/licence', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { machineCode?: string | null } | null) => {
+        if (!cancelled) setMachineCode(body?.machineCode ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setMachineCode(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [edition]);
 
   // The first field of each step takes focus as the step appears, so the whole wizard can be
   // typed without reaching for anything. Runs on `step` alone: re-focusing on every keystroke
@@ -94,6 +138,10 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   /** What is wrong with the current step, or null. Checked here so Next is honest about being
    * disabled, and again on the server, which is the one that decides. */
   function problemWith(current: Step): string | null {
+    if (current === 'licence') {
+      if (!draft.licenceKey.trim()) return 'Paste the licence key you were sent for this computer.';
+      return null;
+    }
     if (current === 'shop') {
       if (!draft.shopName.trim())
         return 'The shop needs a name — it prints at the top of every receipt.';
@@ -152,7 +200,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
    * correctly — so an unreachable cloud saves the token and says so plainly.
    */
   async function verifyCloud(): Promise<{ blocked: boolean; note: string | null }> {
-    if (!draft.cloudToken.trim()) {
+    if (edition === 'local' || !draft.cloudToken.trim()) {
       return { blocked: false, note: null };
     }
     try {
@@ -228,6 +276,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           ownerCode: draft.ownerCode,
           ownerName: draft.ownerName,
           ownerPin: draft.ownerPin,
+          licenceKey: edition === 'local' ? draft.licenceKey.trim() : null,
         }),
       });
       if (!response.ok) {
@@ -238,7 +287,13 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
       // The shop exists from here on. Everything below is best-effort by design: the token is a
       // convenience the till can be given later, and nothing about it may undo a shop that was
       // just created successfully.
-      if (draft.cloudToken.trim()) {
+      if (edition === 'local') {
+        setCloudNote(
+          licence
+            ? `Licensed to ${licence.shop}, ${licence.expiresAt ? `valid to ${formatDay(licence.expiresAt)}` : 'with no end date'}. Every sale is saved on this computer.`
+            : 'Every sale is saved on this computer.',
+        );
+      } else if (draft.cloudToken.trim()) {
         const saved = await window.lumora?.setup.saveCloudCredential({
           token: draft.cloudToken.trim(),
           url: draft.cloudUrl.trim() || null,
@@ -274,10 +329,49 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     }
   }
 
+  /**
+   * Checks the key before leaving the licence step, so a key for another PC or a mangled paste is
+   * caught on the screen where it can be fixed. The shop name is filled in from the key when the
+   * field is still empty — it is what the key was issued to, and it stays editable.
+   */
+  async function checkKeyThenContinue(following: Step) {
+    setBusy(true);
+    setError(null);
+    try {
+      const details = await checkLicenceKey(draft.licenceKey.trim());
+      setLicence(details);
+      setDraft((current) => ({
+        ...current,
+        shopName: current.shopName.trim() ? current.shopName : details.shop,
+      }));
+      setStep(following);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyMachineCode() {
+    if (!machineCode) return;
+    try {
+      await navigator.clipboard.writeText(machineCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Copying is a convenience; the code is on screen in large type either way.
+    }
+  }
+
   function next() {
     const problem = problemWith(step);
     if (problem) {
       setError(problem);
+      return;
+    }
+    if (step === 'licence' && !licence) {
+      const after = STEPS[STEPS.indexOf(step) + 1];
+      if (after) void checkKeyThenContinue(after);
       return;
     }
     // `noUncheckedIndexedAccess` makes the lookup `Step | undefined`, and the guard is the honest
@@ -340,6 +434,45 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
         <p className="text-ink-3 text-sm uppercase tracking-wide">
           Step {STEPS.indexOf(step) + 1} of {STEPS.length}
         </p>
+
+        {step === 'licence' ? (
+          <>
+            <h1 className="mt-2 text-3xl font-semibold">Enter this till&rsquo;s licence key</h1>
+            <p className="text-ink-2 mt-2">
+              Send this computer&rsquo;s code to Lumora Tech. The key you get back works on this
+              computer only.
+            </p>
+            <div className="border-hair bg-surface mt-6 flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+              <div>
+                <span className="text-ink-3 block text-sm">This computer&rsquo;s code</span>
+                <span className="text-ink font-mono text-2xl tracking-wider">
+                  {machineCode ?? 'reading…'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyMachineCode()}
+                disabled={!machineCode}
+                className="border-hair text-ink min-h-touch rounded-lg border px-4 disabled:opacity-50"
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <Field
+              label="Licence key"
+              value={draft.licenceKey}
+              onChange={(v) => set('licenceKey', v)}
+              inputRef={firstFieldRef}
+              hint="Starts with STOREX1. Paste the whole key from the message you were sent."
+            />
+            {licence ? (
+              <p className="text-ok mt-4 text-base">
+                Licensed to {licence.shop} ·{' '}
+                {licence.expiresAt ? `valid to ${formatDay(licence.expiresAt)}` : 'no end date'}
+              </p>
+            ) : null}
+          </>
+        ) : null}
 
         {step === 'shop' ? (
           <>
@@ -476,7 +609,13 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
             disabled={busy || currentProblem !== null}
             className="bg-accent text-on-accent min-h-touch flex-[2] rounded-lg px-6 text-lg font-semibold disabled:opacity-50"
           >
-            {busy ? 'Setting up…' : STEPS.indexOf(step) === STEPS.length - 1 ? 'Finish' : 'Next'}
+            {busy
+              ? step === 'licence'
+                ? 'Checking…'
+                : 'Setting up…'
+              : STEPS.indexOf(step) === STEPS.length - 1
+                ? 'Finish'
+                : 'Next'}
           </button>
         </div>
       </div>

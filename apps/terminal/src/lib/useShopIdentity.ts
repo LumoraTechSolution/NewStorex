@@ -32,7 +32,7 @@ export interface ShopIdentity {
 export type SetupState =
   | { status: 'loading' }
   /** No shop on this till yet — the wizard is the whole screen. */
-  | { status: 'needs-setup' }
+  | { status: 'needs-setup'; edition: 'local' | 'hybrid' }
   | { status: 'ready'; identity: ShopIdentity }
   /** The backend could not be reached or answered badly. Distinct from `needs-setup`, because
    * showing a setup wizard to a shop that already exists is how a till acquires a second
@@ -48,9 +48,15 @@ export function useShopIdentity() {
       if (!statusResponse.ok) {
         throw new Error(`Could not read setup status (HTTP ${statusResponse.status})`);
       }
-      const { provisioned } = (await statusResponse.json()) as { provisioned: boolean };
+      const { provisioned, edition } = (await statusResponse.json()) as {
+        provisioned: boolean;
+        edition?: string;
+      };
       if (!provisioned) {
-        setState({ status: 'needs-setup' });
+        // Which wizard: the production (local) build asks for a licence key and has no cloud step;
+        // the hybrid test build is the other way round. Anything unexpected is local, like the
+        // backend's own rule.
+        setState({ status: 'needs-setup', edition: edition === 'hybrid' ? 'hybrid' : 'local' });
         return;
       }
 

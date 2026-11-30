@@ -181,9 +181,12 @@ test.describe('back office — M3-01', () => {
       .click();
     await till.page.getByRole('button', { name: 'Create' }).click();
 
-    await expect(till.page.getByRole('status')).toContainText('End To End can now sign in.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'End To End can now sign in.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(scalar("SELECT role FROM users WHERE code = 'E2E'")).toBe('SUPERVISOR');
     // The PIN is stored as a hash and never as itself.
@@ -199,9 +202,12 @@ test.describe('back office — M3-01', () => {
       .filter({ hasText: 'End To End' })
       .getByRole('button', { name: 'Deactivate' })
       .click();
-    await expect(till.page.getByRole('status')).toContainText('can no longer sign in.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'can no longer sign in.',
+      {
+        timeout: 10_000,
+      },
+    );
     expect(scalar("SELECT active FROM users WHERE code = 'E2E'")).toBe('f');
 
     psql("DELETE FROM users WHERE code = 'E2E'");
@@ -629,9 +635,12 @@ test.describe('products — M3-02', () => {
     await till.page.getByLabel('Primary barcode').fill('9990000000017');
     await till.page.getByRole('button', { name: 'Create' }).click();
 
-    await expect(till.page.getByRole('status')).toContainText('is now in the catalogue.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is now in the catalogue.',
+      {
+        timeout: 10_000,
+      },
+    );
     expect(scalar("SELECT price_minor FROM products WHERE sku = 'E2E-JAM'")).toBe('429');
 
     // Back to the till, and scan it. This is the assertion the whole spec is for.
@@ -696,7 +705,9 @@ test.describe('products — M3-02', () => {
     await till.page.keyboard.type('4791234567890', { delay: 0 });
     await till.page.keyboard.press('Enter');
 
-    await expect(till.page.getByRole('status')).toContainText('scanned.', { timeout: 10_000 });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText('scanned.', {
+      timeout: 10_000,
+    });
     // The editor is open on it, not a create form: "Save", not "Create".
     await expect(till.page.getByRole('button', { name: 'Save' })).toBeVisible();
     await till.page.getByRole('button', { name: 'Cancel' }).click();
@@ -706,9 +717,12 @@ test.describe('products — M3-02', () => {
     await till.page.keyboard.type('9990000000024', { delay: 0 });
     await till.page.keyboard.press('Enter');
 
-    await expect(till.page.getByRole('status')).toContainText('is not in the catalogue yet.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is not in the catalogue yet.',
+      {
+        timeout: 10_000,
+      },
+    );
     // The barcode is already in the form. This is the whole point of the feature: the one thing
     // the owner cannot be asked to retype is the number they are holding a scanner against.
     await expect(till.page.getByLabel('Primary barcode')).toHaveValue('9990000000024');
@@ -721,9 +735,12 @@ test.describe('products — M3-02', () => {
     await till.page.getByLabel('Price', { exact: true }).fill('7.50');
     await till.page.getByRole('button', { name: 'Create' }).click();
 
-    await expect(till.page.getByRole('status')).toContainText('is now in the catalogue.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is now in the catalogue.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     const generated = scalar(
       "SELECT sku FROM products WHERE id IN (SELECT product_id FROM product_barcodes WHERE barcode = '9990000000024')",
@@ -823,7 +840,9 @@ test.describe('products — M3-02', () => {
     await heading.click();
     await till.page.keyboard.type('4791234567890', { delay: 0 });
     await till.page.keyboard.press('Enter');
-    await expect(till.page.getByRole('status')).toContainText('scanned.', { timeout: 10_000 });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText('scanned.', {
+      timeout: 10_000,
+    });
     await expect(till.page.getByLabel('Name')).toHaveValue('Ceylon Tea 400g');
 
     // ---- With a form open: refused, and the form is left as it was.
@@ -838,9 +857,12 @@ test.describe('products — M3-02', () => {
     // ---- Unknown, after Cancel took focus with it: a blank form carrying the code.
     await till.page.keyboard.type('9990000000031', { delay: 0 });
     await till.page.keyboard.press('Enter');
-    await expect(till.page.getByRole('status')).toContainText('is not in the catalogue yet.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is not in the catalogue yet.',
+      {
+        timeout: 10_000,
+      },
+    );
     await expect(till.page.getByLabel('Primary barcode')).toHaveValue('9990000000031');
     await till.page.getByRole('button', { name: 'Cancel' }).click();
 
@@ -878,9 +900,12 @@ test.describe('products — M3-02', () => {
     await till.page.getByLabel('Price', { exact: true }).fill('4.25');
     await till.page.getByRole('button', { name: 'Create' }).click();
 
-    await expect(till.page.getByRole('status')).toContainText('is now in the catalogue.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is now in the catalogue.',
+      {
+        timeout: 10_000,
+      },
+    );
     expect(scalar("SELECT price_minor FROM products WHERE sku = 'E2E-TYPED'")).toBe('425');
 
     psql("DELETE FROM products WHERE sku = 'E2E-TYPED'");
@@ -934,9 +959,12 @@ test.describe('products — M3-02', () => {
     await till.page.getByRole('button', { name: 'Categories' }).click();
     await till.page.getByLabel('New category').fill('E2E Aisle');
     await till.page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(till.page.getByRole('status')).toContainText('E2E Aisle added.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'E2E Aisle added.',
+      {
+        timeout: 10_000,
+      },
+    );
     await till.page.getByRole('button', { name: 'Done' }).click();
 
     await till.page.getByRole('button', { name: 'Add a product' }).click();
@@ -945,9 +973,12 @@ test.describe('products — M3-02', () => {
     await till.page.getByLabel('Price', { exact: true }).fill('880');
     await till.page.getByLabel('Category').selectOption({ label: 'E2E Aisle' });
     await till.page.getByRole('button', { name: 'Create' }).click();
-    await expect(till.page.getByRole('status')).toContainText('is now in the catalogue.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'is now in the catalogue.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     // One row changes, and the product follows it — no update across the catalogue.
     await till.page.getByRole('button', { name: 'Categories' }).click();
@@ -959,9 +990,12 @@ test.describe('products — M3-02', () => {
       .filter({ has: till.page.getByLabel('Rename E2E Aisle') });
     await line.getByLabel('Rename E2E Aisle').fill('E2E Aisle Renamed');
     await line.getByRole('button', { name: 'Rename' }).click();
-    await expect(till.page.getByRole('status')).toContainText('E2E Aisle Renamed updated.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status')).toContainText(
+      'E2E Aisle Renamed updated.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(
       scalar(
@@ -1018,9 +1052,12 @@ test.describe('CSV import — M3-03', () => {
     expect(scalar("SELECT count(*) FROM product_categories WHERE name = 'E2E Imported'")).toBe('0');
 
     await till.page.getByRole('button', { name: 'Import 2 products' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Imported 2 new products', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Imported 2 new products',
+      {
+        timeout: 10_000,
+      },
+    );
 
     // 4.29 is chosen for the cents: parseFloat('4.29') * 100 is 428.99999999999994, so a float
     // anywhere between the textarea and the row would land 428 here.
@@ -1178,9 +1215,12 @@ test.describe('goods received — M3-04', () => {
     // match reaches all of them the moment the shop has one supplier.
     await till.page.getByLabel('Contact', { exact: true }).fill('071 000 0000');
     await till.page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('E2E Wholesale added.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'E2E Wholesale added.',
+      {
+        timeout: 10_000,
+      },
+    );
     await till.page.getByRole('button', { name: 'Done' }).click();
 
     await till.page.getByRole('button', { name: 'Book in a delivery' }).click();
@@ -1194,9 +1234,12 @@ test.describe('goods received — M3-04', () => {
     await expect(till.page.getByText('7,200.00')).toBeVisible();
 
     await till.page.getByRole('button', { name: 'Book it in' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Stock is on the shelf.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Stock is on the shelf.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(onHand('TEA-400') - before).toBe(24);
     expect(
@@ -1241,9 +1284,12 @@ test.describe('goods received — M3-04', () => {
     await till.page.getByRole('button', { name: 'Suppliers' }).click();
     await till.page.getByLabel('New supplier').fill('E2E Twice');
     await till.page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('E2E Twice added.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'E2E Twice added.',
+      {
+        timeout: 10_000,
+      },
+    );
     await till.page.getByRole('button', { name: 'Done' }).click();
 
     for (const attempt of [1, 2]) {
@@ -1256,7 +1302,7 @@ test.describe('goods received — M3-04', () => {
       await till.page.getByRole('button', { name: 'Book it in' }).click();
 
       if (attempt === 1) {
-        await expect(till.page.getByRole('status').first()).toContainText(
+        await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
           'Stock is on the shelf.',
           { timeout: 10_000 },
         );
@@ -1326,9 +1372,12 @@ test.describe('stock adjustments — M3-05', () => {
     });
 
     await till.page.getByRole('button', { name: 'Adjust the stock' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Stock adjusted.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Stock adjusted.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(onHand('TEA-400')).toBe(before - 3);
 
@@ -1383,9 +1432,12 @@ test.describe('stock adjustments — M3-05', () => {
 
     await till.page.getByLabel('Note').fill('Used for the window display');
     await till.page.getByRole('button', { name: 'Adjust the stock' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Stock adjusted.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Stock adjusted.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(onHand('TEA-400')).toBe(before - 2);
     expect(
@@ -1461,9 +1513,12 @@ test.describe('stocktake — M3-06', () => {
     expect(onHand('TEA-400')).toBe(before - 2);
 
     await till.page.getByRole('button', { name: 'Finish and record the differences' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Stocktake finished.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Stocktake finished.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     // The assertion the whole milestone turns on. The variance recorded was COUNTED − before, and
     // applying it on top of the sale lands on COUNTED − 2. Overwriting the level would have given
@@ -1513,9 +1568,12 @@ test.describe('stocktake — M3-06', () => {
     );
 
     await till.page.getByRole('button', { name: 'Finish and record the differences' }).click();
-    await expect(till.page.getByRole('status').first()).toContainText('Stocktake finished.', {
-      timeout: 10_000,
-    });
+    await expect(till.page.getByRole('main').getByRole('status').first()).toContainText(
+      'Stocktake finished.',
+      {
+        timeout: 10_000,
+      },
+    );
 
     expect(onHand('TEA-400')).toBe(COUNTED);
     expect(onHand('BREAD-450')).toBe(breadBefore);

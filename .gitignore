@@ -27,6 +27,10 @@ release/
 !.env.example
 *.PRIVATE.*
 *.pem
+# The licence PUBLIC key is baked into the till on purpose (M7-08), and the test pair signs test
+# licences only. The real signing key lives in %USERPROFILE%\.storex and never comes near here.
+!services/backend/src/main/resources/licence/storex-licence-public.pem
+!services/backend/src/test/resources/licence/*.pem
 *.p12
 
 # local database / backups

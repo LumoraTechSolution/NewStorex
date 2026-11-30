@@ -1,6 +1,8 @@
 package com.lumora.pos.setup;
 
+import com.lumora.pos.edition.Edition;
 import com.lumora.pos.invoice.InvoiceNumberAllocator;
+import com.lumora.pos.licence.LicenceService;
 import com.lumora.pos.user.Role;
 import com.lumora.pos.user.UserService;
 import com.lumora.pos.web.RejectedException;
@@ -67,10 +69,15 @@ public class ShopSetupService {
 
     private final JdbcTemplate jdbc;
     private final UserService users;
+    private final LicenceService licences;
+    private final Edition edition;
 
-    public ShopSetupService(JdbcTemplate jdbc, UserService users) {
+    public ShopSetupService(
+            JdbcTemplate jdbc, UserService users, LicenceService licences, Edition edition) {
         this.jdbc = jdbc;
         this.users = users;
+        this.licences = licences;
+        this.edition = edition;
     }
 
     /**
@@ -139,6 +146,13 @@ public class ShopSetupService {
             throw new RejectedException(
                     "This till already belongs to a shop. Setting it up again would give it a "
                             + "second identity, and its invoice numbers would no longer be its own.");
+        }
+
+        // The licence first (M7-08), and inside this transaction: a key that fails leaves no shop
+        // behind, and a shop that fails leaves no key. The production (local) build will not set up
+        // without one; the hybrid test build is licensed by the cloud and does not ask.
+        if (edition.isLocal()) {
+            licences.install(request.licenceKey());
         }
 
         String shopName = required(request.shopName(), "The shop's name");

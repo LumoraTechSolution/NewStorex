@@ -145,6 +145,13 @@ function packagedPublisherName(resourcesPath) {
  *   be applied when you next close StoreX".
  */
 function startSchedule(shell, onChange) {
+  // The production build fetches nothing from the internet, updates included. A new version
+  // reaches a shop the way the first one did: somebody runs the installer.
+  if (require('./edition.cjs').isLocal()) {
+    trace('updater: off — the local edition never contacts an update server');
+    return null;
+  }
+
   const decision = updateDecision({
     url: process.env.LUMORA_UPDATE_URL || null,
     packaged: shell.isPackaged,

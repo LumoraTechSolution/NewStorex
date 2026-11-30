@@ -367,7 +367,8 @@ export function CustomersScreen({ office }: { office: BackOffice }) {
                   </p>
                   <p className="text-ink-2 text-sm">
                     Their name, phone number, email, note, TIN and address are destroyed on this PC
-                    and in the cloud. <strong>This cannot be undone.</strong>
+                    (and in the cloud, on a till that syncs).{' '}
+                    <strong>This cannot be undone.</strong>
                   </p>
                   <p className="text-ink-3 text-sm">
                     Their {customer.saleCount === 1 ? 'sale' : 'sales'} stay, without their name on

@@ -1,5 +1,10 @@
 # Deploying the cloud backend
 
+> **Test phase only (ROADMAP §E D7, 2026-11-19).** Production StoreX is the local edition and never
+> connects to anything described here. This cloud serves the **hybrid test build**
+> (`pnpm dist:hybrid`) and the owner console while the hybrid model is trialled. Free hosting is
+> not something to put under a paying shop: do not point a client's till at it.
+
 The shop PC is not deployed — it is installed (M5-01/M5-02). This document is about the **other**
 tier: the cloud that the tills push to and the owner console reads from.
 

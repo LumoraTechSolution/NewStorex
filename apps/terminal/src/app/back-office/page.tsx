@@ -10,6 +10,9 @@ import { ReportsScreen } from '@/components/ReportsScreen';
 import { StockScreen } from '@/components/StockScreen';
 import { UsersScreen } from '@/components/UsersScreen';
 import { LicenceNotice } from '@/components/LicenceNotice';
+import { LicenceScreen } from '@/components/LicenceScreen';
+import { BackupNotice } from '@/components/BackupNotice';
+import { BackupScreen } from '@/components/BackupScreen';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { useBackOffice, type Permission } from '@/lib/useBackOffice';
 import { useEntitlement, type Capability } from '@/lib/useEntitlement';
@@ -38,7 +41,7 @@ import { useShopIdentity } from '@/lib/useShopIdentity';
  * Once here, to hide what would be refused, and again on every endpoint. The hiding is a courtesy:
  * a screen that only looks locked is unlocked to anybody who opens the network tab.
  */
-type Section = 'USERS' | 'PRODUCTS' | 'STOCK' | 'CUSTOMERS' | 'REPORTS';
+type Section = 'USERS' | 'PRODUCTS' | 'STOCK' | 'CUSTOMERS' | 'REPORTS' | 'BACKUPS' | 'LICENCE';
 
 const SECTIONS: readonly {
   id: Section;
@@ -75,6 +78,9 @@ const SECTIONS: readonly {
     pending: null,
   },
   { id: 'REPORTS', label: 'Reports', needs: 'BACK_OFFICE', requires: null, pending: null },
+  // Readable by anyone in the back office; entering a key is the owner's (MANAGE_LICENCE, M7-08).
+  { id: 'BACKUPS', label: 'Backups', needs: 'BACK_OFFICE', requires: null, pending: null },
+  { id: 'LICENCE', label: 'Licence', needs: 'BACK_OFFICE', requires: null, pending: null },
 ];
 
 export default function BackOfficePage() {
@@ -181,6 +187,7 @@ export default function BackOfficePage() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* The back office is where an owner will actually be when they read this (M4-09). */}
       <LicenceNotice />
+      <BackupNotice />
       <UpdateNotice />
 
       <header className="border-hair flex shrink-0 flex-wrap items-center justify-between gap-4 border-b px-4 py-3">
@@ -257,6 +264,10 @@ export default function BackOfficePage() {
             <StockScreen office={office} branchCode={branchCode} openOnHand={openStockOnHand} />
           ) : section === 'CUSTOMERS' ? (
             <CustomersScreen office={office} />
+          ) : section === 'BACKUPS' ? (
+            <BackupScreen office={office} />
+          ) : section === 'LICENCE' ? (
+            <LicenceScreen office={office} />
           ) : section === 'REPORTS' ? (
             <ReportsScreen
               office={office}
